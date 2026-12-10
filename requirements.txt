@@ -1,7 +1,7 @@
 fastapi>=0.162.0
 uvicorn>=0.54.0
 pydantic>=2.14.4
-pydantic-settings>=2.15.0
+pydantic-settings>=2.16.4
 ollama>=0.6.5
 rank-bm25>=0.2.2
 sentence-transformers>=6.1.0
