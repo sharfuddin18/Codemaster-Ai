@@ -74,7 +74,25 @@ class BenchmarkHarness:
 
     async def activate(self) -> None:
         async with await self._client() as client:
-            await client.post("/activate")
+            response = await client.post("/activate")
+            response.raise_for_status()
+
+    async def _activation_state(self) -> bool:
+        async with await self._client() as client:
+            response = await client.get("/")
+            response.raise_for_status()
+            payload = response.json()
+
+        activated = payload.get("agent_activated")
+        if not isinstance(activated, bool):
+            raise RuntimeError("Benchmark backend did not report its activation state")
+        return activated
+
+    async def _set_activation_state(self, activated: bool) -> None:
+        endpoint = "/activate" if activated else "/deactivate"
+        async with await self._client() as client:
+            response = await client.post(endpoint)
+            response.raise_for_status()
 
     async def run_task(self, task: Dict[str, Any]) -> Dict[str, Any]:
         async with await self._client() as client:
@@ -113,10 +131,10 @@ class BenchmarkHarness:
             cited_indices = provenance.get("cited_indices", [])
             result["citation_count"] = len(cited_indices)
             result["verification_status"] = provenance.get("verification_status", "missing")
-            result["retrieval_precision"] = 100.0 if result["verification_status"] == "verified" and result["citation_count"] > 0 else 0.0
+            result["retrieval_precision"] = 100.0 if result["verification_status"] == "citations_validated" and result["citation_count"] > 0 else 0.0
             result["passed"] = (
                 response.status_code == 200
-                and result["verification_status"] == "verified"
+                and result["verification_status"] == "citations_validated"
                 and result["citation_count"] > 0
                 and not code.strip().startswith("// Aborted")
             )
@@ -132,19 +150,22 @@ class BenchmarkHarness:
         return result
 
     async def evaluate_tasks(self, tasks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        if self.app is not None:
-            with patch("app.routes.generation.LLMFactory.create_provider", return_value=_BenchmarkMockProvider()):
-                await self.activate()
-                return [await self.run_task(task) for task in tasks]
-        await self.activate()
-        return [await self.run_task(task) for task in tasks]
+        previous_activation = await self._activation_state()
+        try:
+            await self.activate()
+            if self.app is not None:
+                with patch("app.routes.generation.LLMFactory.create_provider", return_value=_BenchmarkMockProvider()):
+                    return [await self.run_task(task) for task in tasks]
+            return [await self.run_task(task) for task in tasks]
+        finally:
+            await self._set_activation_state(previous_activation)
 
     def summarize(self, results: List[Dict[str, Any]]) -> Dict[str, Any]:
         total = len(results)
         passed = sum(1 for result in results if result["passed"])
         average_latency = round(sum(result["latency_ms"] for result in results) / total, 2) if total else 0.0
         citation_success_rate = round(sum(1 for result in results if result["citation_count"] > 0) / total * 100, 2) if total else 0.0
-        verification_rate = round(sum(1 for result in results if result["verification_status"] == "verified") / total * 100, 2) if total else 0.0
+        citation_validation_rate = round(sum(1 for result in results if result["verification_status"] == "citations_validated") / total * 100, 2) if total else 0.0
         average_retrieval_precision = round(sum(result["retrieval_precision"] for result in results) / total, 2) if total else 0.0
 
         return {
@@ -153,6 +174,6 @@ class BenchmarkHarness:
             "pass_rate": round(passed / total * 100, 2) if total else 0.0,
             "average_latency_ms": average_latency,
             "citation_success_rate": citation_success_rate,
-            "verification_rate": verification_rate,
+            "citation_validation_rate": citation_validation_rate,
             "average_retrieval_precision": average_retrieval_precision,
         }

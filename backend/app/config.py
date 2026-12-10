@@ -13,8 +13,10 @@ class Settings(BaseSettings):
 
     # Ollama
     OLLAMA_HOST: str = "http://127.0.0.1:11434"
+    OLLAMA_BASE_URL: str = ""
     OLLAMA_TIMEOUT: float = 300.0  # 5 minutes
     OLLAMA_ENABLED: bool = False
+    OLLAMA_DEFAULT_MODEL: str = "qwen2.5-coder:1.5b"
 
     # LLM provider settings
     LLM_PROVIDER: str = "ollama"
@@ -22,7 +24,8 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-3-haiku-20240307"
-    INDEX_DIR: str = "/workspaces/Codemaster-Ai/backend/data"
+    PROJECT_ROOT: str = ""
+    INDEX_DIR: str = "data/index"
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8080"
@@ -41,6 +44,10 @@ class Settings(BaseSettings):
 
     # API
     API_KEY: str = ""  # Optional API key for authentication
+
+    # MCP transport security
+    MCP_ALLOWED_HOSTS: str = ""
+    MCP_ALLOWED_ORIGINS: str = ""
 
 
 settings = Settings()
