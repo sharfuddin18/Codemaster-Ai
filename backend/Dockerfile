@@ -9,14 +9,13 @@ ENV PROJECT_ROOT=/app
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl git && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app/ ./app/
-COPY database/ ./database/
+COPY backend/app/ ./app/
+COPY backend/database/ ./database/
 COPY cli_tools/ ./cli_tools/
-COPY session_memory.py tui_app.py ./
-COPY requirements.txt ./
+COPY backend/session_memory.py backend/tui_app.py ./
 
 EXPOSE 8000
 
