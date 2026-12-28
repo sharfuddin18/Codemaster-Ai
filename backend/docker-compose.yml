@@ -1,12 +1,16 @@
 services:
   codemaster-ai:
-    build: .
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
     volumes:
       - ./app:/app/app
       - ./database:/app/database
-      - ./:/app
+      - ./session_memory.py:/app/session_memory.py
+      - ./tui_app.py:/app/tui_app.py
+      - ../cli_tools:/app/cli_tools
     environment:
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/app
