@@ -2,7 +2,7 @@ fastapi>=0.162.0,<0.165.2; python_version < "3.11"
 fastapi>=0.165.2; python_version >= "3.11"
 uvicorn[standard]>=0.54.0
 pydantic>=2.14.4
-pydantic-settings>=2.15.0
+pydantic-settings>=2.16.4
 ollama>=0.6.5
 openai>=3.66.0
 httpx>=0.28.1
