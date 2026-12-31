@@ -9,7 +9,7 @@ httpx>=0.28.1
 mcp>=1.9,<2
 python-dotenv>=1.2.4
 tenacity>=9.2.1
-sentence-transformers>=6.0.1
+sentence-transformers>=6.3.0
 faiss-cpu>=1.15.1
 tinydb
 rank-bm25
