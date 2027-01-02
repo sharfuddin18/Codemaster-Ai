@@ -5,6 +5,7 @@ import os
 from typing import Dict, Type
 
 from ..config import settings
+from .installed import resolve_model
 from .providers.base import BaseLLMProvider
 from .providers.fallback import FallbackProvider
 from .providers.ollama import OllamaProvider
@@ -46,7 +47,9 @@ class LLMFactory:
     def create(cls, decision: RoutingDecision) -> tuple[BaseLLMProvider, str]:
         """Create the provider selected by one structured routing decision."""
         provider = cls.create_provider(decision.provider)
-        return provider, decision.model
+        if decision.provider != "ollama":
+            return provider, decision.model
+        return provider, resolve_model(decision.model, explicit=decision.explicit)
 
     @classmethod
     def register_provider(cls, name: str, provider_cls: Type[BaseLLMProvider]) -> None:

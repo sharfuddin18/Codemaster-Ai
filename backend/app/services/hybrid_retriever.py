@@ -72,11 +72,14 @@ class HybridRetriever:
         norm_bm25_scores = self._normalize_scores(raw_bm25_scores)
 
         dense_scores_map: Dict[str, float] = {}
+        similarity_map: Dict[str, float] = {}
         if self.dense_vector_engine is not None:
             dense_results = self.dense_vector_engine.query(query, top_k=len(self.documents))
             for result in dense_results or []:
                 if isinstance(result, dict) and result.get("id") is not None:
                     dense_scores_map[str(result["id"])] = float(result.get("score", 0.0))
+                    if "similarity" in result:
+                        similarity_map[str(result["id"])] = float(result["similarity"])
 
         raw_dense_scores = [dense_scores_map.get(str(doc.get("id")), 0.0) for doc in self.documents]
         norm_dense_scores = self._normalize_scores(raw_dense_scores)
@@ -90,6 +93,10 @@ class HybridRetriever:
             entry["hybrid_score"] = hybrid_score
             entry["bm25_score"] = bm25_score
             entry["dense_score"] = dense_score
+            # The other scores only rank these documents against each other. This one
+            # says how close the text really is, so weak matches can be dropped.
+            if str(doc.get("id")) in similarity_map:
+                entry["similarity"] = similarity_map[str(doc.get("id"))]
             combined_results.append(entry)
 
         if min_score > 0.0:

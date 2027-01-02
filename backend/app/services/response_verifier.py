@@ -8,8 +8,8 @@ ABSTAIN_PHRASE = "I don't have enough repository context to answer this. Abstain
 def _extract_citation_indices(text: str) -> List[int]:
     if not text:
         return []
-    matches = re.findall(r"(?<!\w)\[\s*(\d+)\s*\]", text)
-    return [int(m) for m in matches]
+    matches = re.findall(r"(?<!\w)\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]", text)
+    return [int(number) for match in matches for number in match.split(",")]
 
 
 def is_explicit_abstention(text: str) -> bool:

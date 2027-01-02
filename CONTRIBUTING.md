@@ -5,8 +5,8 @@ Thank you for your interest in contributing to Codemaster-AI! We appreciate your
 ## 🚀 Quick Start for Contributors
 
 ### Prerequisites
-- **Python 3.10+ / 3.11+**
-- **Docker & Docker Compose** (for Ollama LLM orchestration and containerized services)
+- **Python 3.12+**
+- **Ollama** (runs the models)
 - **Git**
 - **GitHub CLI** (optional, for local actions testing via `act`)
 

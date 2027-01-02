@@ -13,9 +13,9 @@ from .config import settings
 from .routes.control import router as control_router
 from .routes.generation import router as generation_router
 from .routes.health import router as health_router
+from .routes.library import router as library_router
 from .routes.mcp import router as mcp_router
 from .mcp_server import create_mcp_server, mcp_protocol_app
-from .services.ollama_service import close_ollama_client
 from database.db import get_state
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -47,24 +47,21 @@ def set_app_state_from_db() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Load persisted activation state and release provider clients on shutdown."""
+    """Load the saved on/off state and run the MCP server."""
     app.state.activated = get_state().get("activated", False)
     protocol_server = create_mcp_server()
     for route in app.router.routes:
         if getattr(route, "name", None) == "mcp-protocol":
             route.app = protocol_server.streamable_http_app()
             break
-    try:
-        async with protocol_server.session_manager.run():
-            yield
-    finally:
-        await close_ollama_client()
+    async with protocol_server.session_manager.run():
+        yield
 
 
 app = FastAPI(
-    title="Codemaster-AI Ultra Boss",
-    description="Brutal AI code agent with full safety & zero crash tolerance",
-    version="9.9.9",
+    title="Codemaster-AI",
+    description="A private coding assistant that knows your files and remembers your conversation.",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -117,6 +114,7 @@ async def log_requests(request: Request, call_next):
 app.include_router(health_router)
 app.include_router(control_router)
 app.include_router(generation_router)
+app.include_router(library_router)
 app.include_router(mcp_router)
 app.mount("/mcp-protocol", mcp_protocol_app, name="mcp-protocol")
 

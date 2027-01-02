@@ -16,8 +16,8 @@ Codemaster-Ai is actively maintained and security updates are provided for the f
 ## Security Architecture & Best Practices
 
 Because Codemaster-Ai handles local LLM orchestration and code generation:
-* **Data Privacy:** All operations run locally via Docker and Ollama, ensuring your code and data never leave your machine.
-* **Dependencies:** We utilize automated Dependabot updates to monitor Python packages (FastAPI, sentence-transformers, etc.) and GitHub Actions for vulnerabilities.
+* **Data Privacy:** All operations run locally through Ollama, ensuring your code and data never leave your machine.
+* **Dependencies:** We utilize automated Dependabot updates to monitor Python packages (FastAPI, FAISS, etc.) and GitHub Actions for vulnerabilities.
 
 ---
 

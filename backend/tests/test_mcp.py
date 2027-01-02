@@ -8,6 +8,18 @@ app.state.activated = True
 client = TestClient(app)
 
 
+class FakeRetriever:
+    def search(self, query, top_k=5, alpha=0.5, min_score=0.0):
+        return [{"id": "1", "content": "File: README.md\nsnippet", "hybrid_score": 0.9}][:top_k]
+
+
+def _mock_provider(text):
+    provider = MagicMock()
+    provider.is_ready.return_value = True
+    provider.generate = AsyncMock(return_value=text)
+    return provider
+
+
 def test_mcp_capabilities():
     resp = client.get("/mcp/capabilities")
     assert resp.status_code == 200
@@ -16,62 +28,30 @@ def test_mcp_capabilities():
     assert "provider" in data
 
 
-@patch("backend.app.routes.generation.get_vector_engine")
-def test_mcp_retrieve(mock_get_vector):
-    mock_engine = MagicMock()
-    mock_engine.chunks = ["File: README.md\nsample snippet"]
-    mock_engine.search_context.return_value = mock_engine.chunks
-    mock_get_vector.return_value = mock_engine
-
-    payload = {"query": "sample", "top_k": 3}
-    resp = client.post("/mcp/retrieve", json=payload)
+@patch("backend.app.routes.mcp.get_hybrid_retriever", return_value=FakeRetriever())
+def test_mcp_retrieve(_retriever):
+    resp = client.post("/mcp/retrieve", json={"query": "sample", "top_k": 3})
     assert resp.status_code == 200
     data = resp.json()
     assert data["query"] == "sample"
-    assert isinstance(data["results"], list)
+    assert data["results"][0]["file"] == "README.md"
 
 
-@patch("backend.app.routes.generation.get_vector_engine")
+@patch("backend.app.routes.generation.get_hybrid_retriever", return_value=FakeRetriever())
 @patch("backend.app.routes.generation.LLMFactory.create_provider")
-def test_mcp_generate(mock_create_provider, mock_get_vector):
-    # Vector engine returns context chunks
-    mock_engine = MagicMock()
-    mock_engine.chunks = ["File: README.md\nsnippet"]
-    mock_engine.search_context.return_value = mock_engine.chunks
-    mock_get_vector.return_value = mock_engine
-
-    # Provider-instantiation boundary
-    mock_provider = MagicMock()
-    mock_provider.is_ready.return_value = True
-    mock_provider.provider_name = "mock"
-    mock_provider.generate = AsyncMock(return_value="def foo():\n    return 1 [1]")
-    mock_create_provider.return_value = mock_provider
-
-    payload = {"prompt": "Create foo", "language": "python"}
-    resp = client.post("/mcp/generate", json=payload)
+def test_mcp_generate(mock_create_provider, _retriever):
+    mock_create_provider.return_value = _mock_provider("def foo():\n    return 1  # [1]")
+    resp = client.post("/mcp/generate", json={"prompt": "Create foo", "language": "python"})
     assert resp.status_code == 200
     data = resp.json()
-    assert "code" in data
-    assert "model_used" in data and isinstance(data.get("model_used"), str)
+    assert "def foo" in data["code"]
+    assert data["provenance"]["cited_indices"] == [1]
 
 
-@patch("backend.app.routes.generation.get_vector_engine")
+@patch("backend.app.routes.generation.get_hybrid_retriever", return_value=FakeRetriever())
 @patch("backend.app.routes.generation.LLMFactory.create_provider")
-def test_mcp_fix(mock_create_provider, mock_get_vector):
-    mock_engine = MagicMock()
-    mock_engine.chunks = ["File: README.md\nsnippet"]
-    mock_engine.search_context.return_value = mock_engine.chunks
-    mock_get_vector.return_value = mock_engine
-
-    mock_provider = MagicMock()
-    mock_provider.is_ready.return_value = True
-    mock_provider.provider_name = "mock"
-    mock_provider.generate = AsyncMock(return_value="def foo():\n    return 2 [1]")
-    mock_create_provider.return_value = mock_provider
-
-    payload = {"file_code": "def foo():\n    pass", "instructions": "add return"}
-    resp = client.post("/mcp/fix", json=payload)
+def test_mcp_fix(mock_create_provider, _retriever):
+    mock_create_provider.return_value = _mock_provider("def foo():\n    return 2")
+    resp = client.post("/mcp/fix", json={"file_code": "def foo():\n    pass", "instructions": "add return"})
     assert resp.status_code == 200
-    data = resp.json()
-    assert "code" in data
-    assert "model_used" in data and isinstance(data.get("model_used"), str)
+    assert "return 2" in resp.json()["code"]

@@ -9,9 +9,11 @@ def clean_llm_markdown(text: str) -> str:
     matches = re.findall(fence_pattern, text, flags=re.DOTALL)
     if matches:
         best = max(matches, key=lambda s: len(s.strip()))
-        return best.strip()
+        return best.strip("\n").rstrip()
 
-    return text
+    # An opening fence that was never closed still marks where the code starts
+    opened = re.search(r"\x60\x60\x60[a-zA-Z0-9_+\-#.]*[ \t]*\n(.*)", text, flags=re.DOTALL)
+    return opened.group(1).rstrip() if opened else text
 
 
 def parse_ollama_models_response(models_response):

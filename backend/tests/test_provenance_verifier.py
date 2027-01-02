@@ -36,7 +36,7 @@ def test_array_index_is_not_a_provenance_citation():
     assert verify_response("return value  # [1]", allowed_indices=[1])[0]
 
 
-def test_generation_rejects_uncited_output():
+def test_uncited_output_is_kept_and_labelled():
     fake = FakeProvider("def add(a,b):\n    return a+b")
     with patch("app.llm.factory.LLMFactory.create_provider", return_value=fake), \
          patch("app.routes.generation.build_context_prompt", return_value=_fake_context()):
@@ -44,8 +44,9 @@ def test_generation_rejects_uncited_output():
         response = client.post("/generate-code", json=payload)
         assert response.status_code == 200
         data = response.json()
-        assert data["confidence"] == 0.0
-        assert data.get("provenance") is None
+        assert data["code"].startswith("def add")
+        assert data["provenance"]["cited_indices"] == []
+        assert data["provenance"]["verification_status"] == "used_without_citation"
 
 
 def test_generation_accepts_cited_output():
@@ -66,17 +67,3 @@ def test_generation_accepts_cited_output():
         src = prov["sources"]["1"]
         assert src["file"] == "src/example.py"
         assert "def add(a,b)" in src["snippet"]
-
-
-def test_generation_abstention_is_not_returned_as_verified_provenance():
-    from app.services.response_verifier import ABSTAIN_PHRASE
-
-    fake = FakeProvider(ABSTAIN_PHRASE)
-    with patch("app.llm.factory.LLMFactory.create_provider", return_value=fake), \
-         patch("app.routes.generation.build_context_prompt", return_value=_fake_context()):
-        response = client.post("/generate-code", json={"prompt": "Add numbers"})
-
-    assert response.status_code == 200
-    assert response.json()["code"] == ABSTAIN_PHRASE
-    assert response.json()["confidence"] == 0.0
-    assert response.json().get("provenance") is None

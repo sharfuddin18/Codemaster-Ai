@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
@@ -10,7 +11,6 @@ from backend.app.services.cache_service import VectorCacheService
 from backend.app.services.hybrid_retriever import HybridRetriever
 from backend.app.services.patch_generator import PatchApplicationError, generate_unified_patch, validate_unified_patch
 from backend.app.services.vector_service import VectorService
-from backend.app.utils import vector_engine
 from backend.app.utils.vector_engine import CodeVectorEngine, IndexConfig
 
 
@@ -86,7 +86,6 @@ def test_vector_service_reuses_matching_repository_index_vectors():
 
 
 def test_vector_engine_persist_reload_and_invalid_state(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(vector_engine, "SentenceTransformer", None)
     source = tmp_path / "src"
     source.mkdir()
     (source / "service.py").write_text("def fetch_user(user_id):\n    return user_id\n", encoding="utf-8")
@@ -111,7 +110,6 @@ def test_vector_engine_persist_reload_and_invalid_state(tmp_path: Path, monkeypa
 
 
 def test_vector_engine_fails_build_when_file_indexing_fails(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(vector_engine, "SentenceTransformer", None)
     source = tmp_path / "src"
     source.mkdir()
     (source / "service.py").write_text("def fetch_user():\n    return True\n", encoding="utf-8")
@@ -191,18 +189,21 @@ def test_mcp_retrieval_failure_is_controlled(monkeypatch):
         assert response.json()["detail"] == "Repository retrieval unavailable"
 
 
-def test_generation_retrieval_failure_is_controlled(monkeypatch):
+def test_search_failure_does_not_block_coding_and_is_reported(monkeypatch):
     class FailingRetriever:
         def search(self, *args, **kwargs):
             raise RuntimeError("index unavailable")
 
+    provider = MagicMock()
+    provider.is_ready.return_value = True
+    provider.generate = AsyncMock(return_value="def fetch_user():\n    return 1")
     monkeypatch.setattr("backend.app.routes.generation.get_hybrid_retriever", lambda: FailingRetriever())
-    monkeypatch.setattr("backend.app.routes.generation._ensure_provider_ready", lambda *args, **kwargs: None)
+    monkeypatch.setattr("backend.app.routes.generation.LLMFactory.create", lambda decision: (provider, "m"))
     app.state.activated = True
     with TestClient(app) as client:
         response = client.post("/generate-code", json={"prompt": "find fetch_user", "language": "python"})
-        assert response.status_code == 503
-        assert response.json()["detail"] == "Repository retrieval unavailable"
+        assert response.status_code == 200
+        assert "could not be searched" in response.json()["explanation"]
 
 
 def test_patch_generation_rejects_traversal_and_empty_patch():

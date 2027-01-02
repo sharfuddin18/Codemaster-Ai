@@ -1,14 +1,9 @@
 import hashlib
 import json
-import os
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, List, Tuple
-
-try:
-    import sqlite_vec
-except ImportError:
-    sqlite_vec = None
 
 
 class VectorCacheService:
@@ -21,20 +16,21 @@ class VectorCacheService:
         self.db_path = db_path
         self._init_db()
 
+    @contextmanager
     def _get_connection(self):
-        conn = sqlite3.connect(self.db_path)
-        if sqlite_vec is not None:
-            try:
-                conn.enable_load_extension(True)
-                sqlite_vec.load(conn)
-            except Exception:
-                pass
-        return conn
+        """Commit on success, and always close so Windows releases the file."""
+        conn = sqlite3.connect(self.db_path, timeout=30)
+        try:
+            conn.execute("PRAGMA foreign_keys = ON")
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("PRAGMA foreign_keys = ON")
+            cursor.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             cursor.execute(
                 """
                 CREATE TABLE IF NOT EXISTS file_hashes (
@@ -55,7 +51,15 @@ class VectorCacheService:
                 )
                 """
             )
-            conn.commit()
+
+    def use_model(self, name: str) -> None:
+        """Empty the cache when the embedding model changes: old vectors would not match."""
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'model'").fetchone()
+            if row is not None and row[0] == name:
+                return
+            conn.execute("DELETE FROM file_hashes")
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('model', ?)", (name,))
 
     @staticmethod
     def compute_file_hash(file_path: str) -> str:
@@ -94,7 +98,6 @@ class VectorCacheService:
         self, file_path: str, file_hash: str, chunks_with_embeddings: List[Tuple[str, List[float]]]
     ) -> None:
         with self._get_connection() as conn:
-            conn.execute("PRAGMA foreign_keys = ON")
             conn.execute("DELETE FROM embeddings_cache WHERE file_path = ?", (file_path,))
             conn.execute(
                 """
@@ -115,14 +118,11 @@ class VectorCacheService:
                     """,
                     (chunk_id, file_path, text, json.dumps(embedding)),
                 )
-            conn.commit()
 
     def invalidate_file(self, file_path: str) -> None:
         """Remove all cached state for a file."""
         with self._get_connection() as conn:
-            conn.execute("PRAGMA foreign_keys = ON")
             conn.execute("DELETE FROM file_hashes WHERE file_path = ?", (file_path,))
-            conn.commit()
 
     def remove_missing_files(self, existing_files: Iterable[str]) -> int:
         """Delete cache entries whose files no longer exist in the indexed tree."""
@@ -132,5 +132,4 @@ class VectorCacheService:
             stale = [row[0] for row in rows if row[0] not in existing]
             for file_path in stale:
                 conn.execute("DELETE FROM file_hashes WHERE file_path = ?", (file_path,))
-            conn.commit()
         return len(stale)

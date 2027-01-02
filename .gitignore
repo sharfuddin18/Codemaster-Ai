@@ -11,6 +11,6 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Runtime State & Sessions
-.codemaster_session.json
-backend/database/state.json
+# Your own data: learned folders, memory, logs
+data/
+*.bak

@@ -2,16 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..agents.prompts import CODEMASTER_ENHANCED_SYSTEM_PROMPT
 from ..services.router_service import classify_query_intent
-
-SYSTEM_PROMPT = CODEMASTER_ENHANCED_SYSTEM_PROMPT.strip() + """
-
-CRITICAL RULES:
-1. The provided repository context is strictly for style and API reference.
-2. Do NOT copy, repeat, or output existing files from the context unless the user explicitly commands you to modify that exact file.
-3. Fulfill the user's prompt directly and write clean, original code.
-"""
 
 
 def _retrieve_context(vector_service: Any, prompt: str) -> Any:

@@ -59,6 +59,7 @@ class RoutingDecision:
     provider: str
     model: str
     reason: str
+    explicit: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,55 +108,40 @@ class TaskClassifier:
 class ModelPolicy:
     """Explicit, deterministic model policy.
 
-    Model names are the models already used by the repository's existing
-    routing behavior; Phase 5 centralizes that behavior rather than inventing
-    new providers or capabilities.
+    One strong code model handles everything except quick completions. Both
+    names come from the settings, so a new model is a one-line change in .env.
     """
 
-    DEFAULT_MODEL = "qwen2.5-coder:1.5b"
-
-    _RULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-        ("mistral:7b-instruct", "Data Science/ML detected", (
-            "machine learning", "ml", "pandas", "numpy", "dataframe",
-            "scikit", "keras", "data science", "deep learning", "regression",
-            "classification", "training", "inference", "stats",
-        )),
-        ("codellama:7b-instruct", "Python detected", ("python",)),
-        ("qwen2.5-coder:1.5b", "JavaScript/Web detected", (
-            "javascript", "js", "web", "html", "css", "browser",
-            "frontend", "react", "vue",
-        )),
-        ("mistral:7b-instruct", "Java detected", ("java",)),
-        ("mistral:7b-instruct", "C/C++ detected", ("c++", "cpp", "c language")),
-        ("mistral:7b-instruct", "C# detected", ("c#",)),
-        ("mistral:7b-instruct", "Go detected", ("golang", "go lang")),
-        ("mistral:7b-instruct", "Rust detected", ("rust",)),
-        ("mistral:7b-instruct", "Ruby detected", ("ruby",)),
-        ("mistral:7b-instruct", "TypeScript detected", ("typescript",)),
-        ("mistral:7b-instruct", "Swift/Kotlin detected", ("swift", "kotlin", "android", "ios")),
-        ("qwen2.5-coder:1.5b", "SQL/Database detected", (
-            "sql", "query", "database", "mysql", "postgres", "sqlite",
-            "mongodb", "oracle", "db", "table", "column",
-        )),
-        ("qwen2.5-coder:1.5b", "Shell/Bash detected", (
-            "bash", "shell", "sh", "shell script", "bash script",
-            "automation", "cli", "powershell",
-        )),
-        ("qwen2.5-coder:1.5b", "PHP detected", ("php",)),
-        ("qwen2.5-coder:1.5b", "DevOps detected", (
-            "yaml", "docker", "docker-compose", "compose", "kubernetes",
-        )),
-        ("qwen2.5-coder:1.5b", "Frontend/UI/UX detected", (
-            "html", "css", "ui", "ux", "responsive", "design",
-        )),
-        ("mistral:7b-instruct", "Statistical/Matlab/R/SAS detected", (
-            "matlab", "r language", "sas", "regression analysis", "statistical",
-        )),
+    _LANGUAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("Data science", ("pandas", "numpy", "dataframe", "scikit", "keras", "machine learning", "deep learning")),
+        ("TypeScript", ("typescript",)),
+        ("JavaScript/Web", ("javascript", "js", "html", "css", "react", "vue", "frontend")),
+        ("SQL/Database", ("sql", "mysql", "postgres", "sqlite", "mongodb")),
+        ("Shell", ("bash", "shell", "powershell")),
+        ("DevOps", ("docker", "docker-compose", "kubernetes", "yaml")),
+        ("C#", ("c#",)),
+        ("C/C++", ("c++", "cpp")),
+        ("Java", ("java",)),
+        ("Go", ("golang",)),
+        ("Rust", ("rust",)),
+        ("PHP", ("php",)),
+        ("Ruby", ("ruby",)),
+        ("Swift/Kotlin", ("swift", "kotlin", "android", "ios")),
+        ("Dart/Flutter", ("dart", "flutter")),
+        ("Python", ("python",)),
     )
 
     @staticmethod
     def _matches(keyword: str, text: str) -> bool:
         return bool(re.search(rf"(?<!\w){re.escape(keyword)}(?!\w)", text))
+
+    def detect_language(self, text: str) -> str | None:
+        """Return the first language or field the text mentions."""
+        text = text.lower()
+        for label, keywords in self._LANGUAGES:
+            if any(self._matches(keyword, text) for keyword in keywords):
+                return label
+        return None
 
     def choose(
         self,
@@ -170,14 +156,9 @@ class ModelPolicy:
         if provider == "openai":
             return settings.OPENAI_MODEL or "gpt-4o-mini", "Configured OpenAI model"
 
-        text = f"{request.prompt} {request.language or ''}".lower()
-        for model, reason, keywords in self._RULES:
-            if any(self._matches(keyword, text) for keyword in keywords):
-                return model, reason
-
-        if complexity is TaskComplexity.HIGH:
-            return self.DEFAULT_MODEL, "High-complexity task using configured default model"
-        return self.DEFAULT_MODEL, "Default fallback"
+        model = settings.FAST_MODEL if task_type is TaskType.COMPLETION else settings.CODE_MODEL
+        label = self.detect_language(f"{request.language or ''} {request.prompt}")
+        return model, f"{label} detected" if label else "General request"
 
 
 class ModelRouter:
@@ -203,6 +184,7 @@ class ModelRouter:
             provider=provider,
             model=model,
             reason=reason,
+            explicit=bool(request.model_override),
         )
 
 

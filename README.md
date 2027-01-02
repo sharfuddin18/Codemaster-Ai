@@ -1,335 +1,88 @@
-# Codemaster-AI 🚀
+# Codemaster-AI
 
-> **Local-first • Terminal-first • Project-aware AI coding**
->
-> A coding engine built around project context, hybrid retrieval, agent workflows, provider abstraction, unified model routing, patch workflows, and evidence-driven verification.
+A private coding assistant that runs on your own computer. It writes, fixes, reviews and explains code, answers questions about your files, and remembers your conversation. Nothing you type or teach it leaves the computer.
 
-<p align="center">
-  <strong>Created & Engineered by Sharfuddin Ahmed</strong><br>
-  <sub>AI Vibe Coder • Systems Architect • Creator of Codemaster-AI</sub><br><br>
-  <a href="https://github.com/sharfuddin18">@sharfuddin18</a>
-</p>
+Created by [Sharfuddin Ahmed](https://github.com/sharfuddin18).
 
-<p align="center">
-  <a href="https://github.com/sharfuddin18/Codemaster-Ai/actions"><img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white" alt="CI/CD"></a>
-  <a href="https://github.com/sharfuddin18/Codemaster-Ai/security/code-scanning"><img src="https://img.shields.io/badge/Security-CodeQL-2EA44F?logo=github" alt="CodeQL"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12+"></a>
-  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white" alt="FastAPI"></a>
-  <a href="https://ollama.com/"><img src="https://img.shields.io/badge/Ollama-Local%20LLM-black" alt="Ollama"></a>
-  <a href="https://github.com/sharfuddin18/Codemaster-Ai/blob/main/LICENSE.txt"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
-</p>
+## Start and stop
 
----
-
-## 🎯 What is Codemaster-AI?
-
-Codemaster-AI is a project-aware AI coding engine designed to help developers **understand, generate, review, and modify software safely** while keeping the developer in control.
-
-```text
-Developer intent
-      ↓
-Project context + retrieval
-      ↓
-Task classification
-      ↓
-Unified model routing
-      ↓
-Provider / model
-      ↓
-Result / patch
-      ↓
-Verification + provenance
-      ↓
-Developer review
-```
-
-### Core capabilities
-
-- 🧠 **Project-aware context** — repository-level understanding instead of isolated snippets.
-- 🔎 **Hybrid RAG** — dense vectors + BM25 with persistent local indexing.
-- 🧭 **Unified routing** — `TaskClassifier → ModelRouter → LLMFactory → Provider`.
-- 🤖 **Agent workflows** — structured generation, fixing, context assembly, and results.
-- 🩹 **Safe patching** — validation, traversal protection, application, and verification.
-- 📚 **Provenance-aware output** — context can be traced back to retrieved sources.
-- 🔌 **REST + CLI/TUI + MCP** — multiple interfaces over the same core architecture.
-- 🔒 **Local-first inference** — Ollama remains the primary local execution path.
-
----
-
-# 🏗️ Architecture
-
-```mermaid
-flowchart TD
-    U[Developer] --> I[CLI / TUI / MCP]
-    I --> API[FastAPI]
-    API --> A[Agent / Orchestration]
-    A --> TC[Task Classifier]
-    TC --> CX[Task Complexity]
-    CX --> MP[Model Policy]
-    MP --> MR[ModelRouter]
-    MR --> RD[RoutingDecision]
-    RD --> F[LLMFactory]
-    F --> P[Selected Provider / Ollama]
-    A --> R[Hybrid Retrieval]
-    R --> D[Dense Vectors]
-    R --> B[BM25]
-    D --> C[Project Index / Cache]
-    B --> C
-    P --> G[Response / Patch]
-    G --> V[Provenance / Verification]
-    V --> OUT[Inspectable Output]
-```
-
-> **Architecture rule:** `ModelRouter` is the single authoritative production model-routing boundary. `LLMFactory` is the single provider-instantiation boundary. Retrieval remains an independent context subsystem.
-
-[Architecture details →](ARCHITECTURE.md)
-
----
-
-# 🧱 Technical Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| Runtime | **Python 3.12+** | Core implementation |
-| API | **FastAPI + Pydantic** | Application boundary |
-| Local AI | **Ollama** | Local LLM execution |
-| Routing | **TaskClassifier + ModelPolicy + ModelRouter** | Deterministic task/model selection |
-| Providers | **LLMFactory** | Provider-instantiation boundary |
-| Retrieval | **Dense + BM25 + FAISS** | Hybrid project context |
-| Embeddings | **`all-MiniLM-L6-v2`** | Semantic representation |
-| Agents | **Code Agent** | Coding and orchestration |
-| Interface | **CLI + Textual/Rich TUI** | Terminal UX |
-| Integration | **MCP** | Tool/context boundary |
-| Changes | **Patch + Git** | Reviewable modifications |
-| Verification | **pytest + Flake8 + CodeQL** | Automated checks |
-
----
-
-# 🧠 Core Systems
-
-### 🔎 Hybrid RAG
-
-```text
-                    User query
-                        │
-              ┌─────────┴─────────┐
-              ↓                   ↓
-        Dense retrieval       BM25 retrieval
-              │                   │
-              └─────────┬─────────┘
-                        ↓
-                 Hybrid ranking
-                        ↓
-                Relevant context
-                        ↓
-                  Agent / LLM
-```
-
-Dense retrieval captures semantic similarity while BM25 strengthens exact identifiers, symbols, configuration keys, and terminology. The retrieval layer supports incremental indexing, persistent vector state, deterministic ranking, provenance, and explicit failure handling.
-
-### ⚡ Incremental indexing
-
-```text
-File
- ↓
-Hash
- ↓
-Previous State
- ↓
-Unchanged → Reuse / Skip
-Changed   → Reprocess
-Deleted   → Invalidate
-New       → Process
-```
-
-### 🧭 Unified model routing
-
-```text
-Request
-   ↓
-TaskClassifier
-   ↓
-TaskType + TaskComplexity
-   ↓
-ModelPolicy
-   ↓
-ModelRouter
-   ↓
-RoutingDecision
-   ↓
-LLMFactory
-   ↓
-Provider / Ollama
-   ↓
-AgentResult
-```
-
-Routing is represented through explicit concepts including `TaskType`, `TaskComplexity`, `AgentRequest`, `ModelPolicy`, `RoutingDecision`, and `AgentResult`. Production model selection is centralized in `ModelRouter`; provider creation is centralized in `LLMFactory`.
-
-The production architecture no longer relies on duplicate `ProviderManager` or simulated `ModelOrchestrator` routing paths. Ollama remains the primary local provider path; live model execution depends on the configured environment.
-
-### 📚 Provenance & verification
-
-```mermaid
-flowchart LR
-    C[Context] --> G[Generation]
-    G --> P[Result / Patch]
-    P --> V[Verification]
-    V -->|validated| O[Inspectable Output]
-    V -->|not validated| R[Developer Review]
-```
-
-> **Successful generation is not treated as proof of correctness.**
-
----
-
-# 🖥️ Developer Workflow
-
-```text
-                 ┌─────────────────────┐
-                 │     Developer       │
-                 └──────────┬──────────┘
-                            │
-                ┌───────────┼───────────┐
-                ↓           ↓           ↓
-              CLI         TUI          MCP
-                │           │           │
-                └───────────┼───────────┘
-                            ↓
-                     Codemaster-AI
-                            ↓
-              Context + Routing + Agents
-                            ↓
-                     Provider / Model
-```
-
-### 🩹 Patch workflow
-
-```text
-AI request → Context → Routing → Generation → Patch
-                                                ↓
-                                        Developer review
-                                                ↓
-                                           Apply safely
-                                                ↓
-                                        Repository change
-                                                ↓
-                                           Verification
-```
-
-Patch handling includes malformed/empty patch handling, unsafe-path rejection, traversal protection, conflict handling, and post-application verification.
-
----
-
-# 🧪 Engineering & Verification
-
-The project uses automated regression testing across retrieval, routing, providers, MCP, patch safety, and application workflows.
-
-Verification focuses on:
-
-- hybrid retrieval and deterministic ranking
-- vector persistence and indexing failure handling
-- provider and routing behavior
-- MCP/runtime paths
-- patch security and verification
-- structured agent results
-- API/application integration
-
-```text
-IMPLEMENTED → TESTED → VERIFIED → CI VERIFIED → INTEGRATED → RELEASE READY
-```
-
-> **A passing test proves tested behavior — not complete system correctness.** Live LLM execution remains dependent on the configured provider environment.
-
----
-
-# 🚀 Getting Started
-
-### Install
-
-```bash
-git clone https://github.com/sharfuddin18/Codemaster-Ai.git
-cd Codemaster-Ai
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pip install -r backend/requirements.txt
-python -m pip install -r requirements-dev.txt
-```
-
-Windows PowerShell:
+In PowerShell, from this project's folder:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+.\start.ps1
 ```
 
-### Configure local inference
+The first time on a new computer, install [Python 3.12](https://www.python.org/downloads/) and [Ollama](https://ollama.com/download), then run `.\setup.ps1`.
 
-```bash
-cp backend/.env.example backend/.env
-```
+No administrator window and no Docker. When you finish: `.\stop.ps1`
+
+## Use it
+
+| What you want | Command |
+|---|---|
+| Ask a question | `.\ai.ps1 ask "how does my login work?"` |
+| Write code | `.\ai.ps1 "write a python csv reader"` |
+| Save the code to a file | `.\ai.ps1 "write a python csv reader" > reader.py` |
+| Fix a file (shows the change first) | `.\ai.ps1 fix app.py "handle empty lists"` |
+| Make that change (keeps `app.py.bak`) | `.\ai.ps1 fix app.py "handle empty lists" --apply` |
+| Review or explain a file | `.\ai.ps1 review app.py` / `.\ai.ps1 explain app.py` |
+| Teach it a folder | `.\ai.ps1 learn C:\path\to\project` |
+| See what it has learned | `.\ai.ps1 files` |
+| Remember something for good | `.\ai.ps1 remember "I use Python 3.12"` |
+| Start a fresh conversation | `.\ai.ps1 new` |
+| Use the quick, less accurate model | `.\ai.ps1 --fast ask "what is a closure?"` |
+| Full terminal screen | `.\ai.ps1 screen` |
+| Check that everything is running | `.\ai.ps1 status` |
+| All commands | `.\ai.ps1 --help` |
+
+It is also a web service. Open http://127.0.0.1:8000/docs to try every function in the browser. The older `curl` commands (`/health`, `/activate-agent`, `/generate-code`) work the same way.
+
+## Know its limits
+
+- **Always read the code before you use it.** The model is small enough for a laptop, so it can get logic wrong. The automatic check only finds Python syntax errors and undefined names.
+- **It is slow on a laptop without a graphics card.** Expect roughly 15 seconds to 2 minutes. The first answer after a pause is slower because the model has to load.
+- **It reads text and code files**, not PDF, Word or Excel. Files over 1 MB and files named like passwords or keys are skipped. A password written inside an ordinary file is not detected, so choose the folders you teach it with care.
+- After you change files in a learned folder, run `.\ai.ps1 files` to refresh them.
+
+## Where everything is
 
 ```text
-LLM_PROVIDER=ollama
-OLLAMA_ENABLED=true
-OLLAMA_BASE_URL=http://localhost:11434
+codemaster-ai/
+├── start.ps1, stop.ps1    Start and stop
+├── ai.ps1                 The command line
+├── setup.ps1              First-time setup on a new computer
+├── backend/app/           The program
+│   ├── routes/            Web functions: ask, generate, fix, review, library, memory
+│   ├── services/          File library (RAG), search, memory, patches
+│   ├── llm/               Choosing and running the model
+│   └── agents/            Instructions sent to the model
+├── backend/tui_app.py     The terminal screen
+├── backend/tests/, tests/ Automatic tests
+├── scripts/, benchmarks/  Speed and quality measurements
+└── data/                  YOUR data: learned folders, memory, logs. Not sent to GitHub
 ```
 
-### Run
+To back up your data, copy the `data` folder. To move to another computer, copy the project without `.venv` and run `.\setup.ps1`.
 
-```bash
-cd backend
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
+## Settings
 
-### Run tests
-
-```bash
-PYTHONPATH=.:backend pytest --import-mode=importlib backend/ tests/
-```
-
----
-
-# 📁 Project Structure
+Create a file named `.env` in this folder. Every setting and its default is in `backend/app/config.py`. For example:
 
 ```text
-Codemaster-Ai/
-├── backend/              # FastAPI application and core services
-├── cli_tools/            # CLI / terminal workflows
-├── tests/                # Regression and integration tests
-├── data/                 # Local runtime and indexing state
-├── ARCHITECTURE.md       # Detailed architecture reference
-├── CONTRIBUTING.md       # Contribution workflow
-├── SECURITY.md           # Security guidance
-└── README.md             # Project overview
+CODE_MODEL=qwen2.5-coder:7b
+PORT=8010
 ```
 
----
+Keep `HOST` at `127.0.0.1`. If you ever open it to other computers, set an `API_KEY` too.
 
-# 📌 Current Status
+## Connect it to other tools (MCP)
 
-**Codemaster-AI's core architecture is consolidated around a single model-routing and provider-factory design, with hybrid retrieval, agent workflows, safe patching, provenance, MCP, and terminal/API interfaces in place.**
+Editors and assistants that support MCP over HTTP can use `http://127.0.0.1:8000/mcp-protocol/`. It offers search, generate, fix, review and explain.
 
-The project continues toward stronger end-to-end runtime verification, reproducible environments, and reliable AI-assisted software engineering workflows.
+## Tests
 
-## 📄 Documentation
+```powershell
+.\.venv\Scripts\python.exe -m pytest --import-mode=importlib backend tests
+```
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — detailed architecture and design boundaries
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — development workflow
-- [`SECURITY.md`](SECURITY.md) — security guidance
-- [`tests/`](tests/) — automated verification
-
-## 🤝 Contributing
-
-Contributions and architectural discussions are welcome. Keep changes focused, tested, and aligned with the project's routing, retrieval, provider, and verification boundaries.
-
-## 📜 License
-
-MIT License.
-
----
-
-<p align="center">
-  <strong>Built by Sharfuddin Ahmed</strong><br>
-  <sub>AI Vibe Coder • Systems Architect • Creator of Codemaster-AI</sub>
-</p>
+More: [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md). License: MIT.
